@@ -1,0 +1,28 @@
+# Test data only: adds many small files to this branch, then checks how the API answers a diff request for the pull request.
+name: gen
+on:
+  push:
+    branches: [nishadhulhasan-patch-1]
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          mkdir -p many
+          for i in $(seq 400); do echo "file $i" > many/$i.txt; done
+          git add many
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Add many small files'
+          git push -q
+          git rev-parse HEAD
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 10
+          for i in 1 2 3; do
+            curl -s -o out.txt -w "diff request: HTTP %{http_code}, %{size_download} bytes\n" -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.v3.diff' "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/1"
+            head -c 400 out.txt; echo; sleep 5
+          done
